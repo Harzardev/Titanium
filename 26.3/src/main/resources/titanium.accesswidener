@@ -1,0 +1,22 @@
+accessWidener	v2	official
+
+accessible	field	com/mojang/blaze3d/vertex/UberGpuBuffer$UberGpuBufferHeap	gpuBuffer	Lcom/mojang/renderpearl/api/buffers/GpuBuffer;
+accessible	field	com/mojang/blaze3d/systems/RenderSystem	currentPipelineCache	Lcom/mojang/blaze3d/pipeline/PipelineCache;
+accessible	field	com/mojang/blaze3d/pipeline/PipelineCache	shaderSource	Lcom/mojang/renderpearl/api/pipeline/ShaderSource;
+accessible	field	net/minecraft/client/renderer/chunk/ChunkSectionsToRender	terrainTransformUBO	Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;
+accessible	method	com/mojang/renderpearl/api/pipeline/RenderPipeline	<init>	(Lnet/minecraft/resources/Identifier;Ljava/util/Map;Lnet/minecraft/client/renderer/ShaderDefines;Ljava/util/Collection;[Lcom/mojang/renderpearl/api/pipeline/ColorTargetState;Lcom/mojang/renderpearl/api/pipeline/DepthStencilState;Lcom/mojang/renderpearl/api/pipeline/PolygonMode;Z[Lcom/mojang/renderpearl/api/vertex/VertexFormat;Lcom/mojang/renderpearl/api/pipeline/PrimitiveTopology;II)V
+accessible	field	net/minecraft/client/OptionInstance	caption	Lnet/minecraft/network/chat/Component;
+accessible	field	net/minecraft/client/OptionInstance	toString	Ljava/util/function/Function;
+accessible	field	net/minecraft/client/gui/screens/options/OptionsSubScreen	lastScreen	Lnet/minecraft/client/gui/screens/Screen;
+accessible	field	net/minecraft/client/renderer/ViewArea	sections	Lnet/minecraft/client/RotatingSectionStorage;
+accessible	class	net/minecraft/world/level/chunk/PalettedContainer$Data
+accessible	class	net/minecraft/client/renderer/block/BlockModelLighter$Cache
+accessible	field	net/minecraft/client/gui/GuiGraphicsExtractor	guiRenderState	Lnet/minecraft/client/renderer/state/gui/GuiRenderState;
+accessible	field	net/minecraft/client/gui/screens/TitleScreen	fading	Z
+accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	hoveredSlot	Lnet/minecraft/world/inventory/Slot;
+accessible	field	com/mojang/blaze3d/platform/TextInputManager	textInputEnabled	Z
+accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	leftPos	I
+accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	topPos	I
+accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	imageWidth	I
+accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	imageHeight	I
+accessible	class	net/minecraft/client/gui/components/AbstractSelectionList$Entry

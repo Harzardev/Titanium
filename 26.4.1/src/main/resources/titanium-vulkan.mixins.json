@@ -1,0 +1,27 @@
+{
+  "required": true,
+  "package": "dev.titanium.vulkan.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "CheckpointStorageMixin",
+    "FrontendGpuDeviceMixin",
+    "FrontendRenderPassMixin",
+    "PipelineValidatorMixin",
+    "RenderPassCacheMixin",
+    "SubpassBuilderMixin",
+    "VulkanCommandEncoderMixin",
+    "VulkanConstMixin",
+    "VulkanDebugMixin",
+    "VulkanDeviceMixin",
+    "VulkanFeatureSetsMixin",
+    "VulkanGpuBufferMixin",
+    "VulkanGpuSamplerMixin",
+    "VulkanGpuSurfaceMixin",
+    "VulkanGpuTextureMixin",
+    "VulkanGpuTextureViewMixin",
+    "VulkanRenderPassMixin",
+    "VulkanRenderPipelineMixin",
+    "VulkanTransientMemoryMixin"
+  ],
+  "injectors": {"defaultRequire": 1}
+}

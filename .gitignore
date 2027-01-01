@@ -1,0 +1,6 @@
+work/
+out/
+chromium/
+mcsrc/
+tools/modrinth.txt
+*.log

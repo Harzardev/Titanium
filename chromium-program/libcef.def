@@ -1,0 +1,18 @@
+LIBRARY libcef.dll
+EXPORTS
+   cef_api_hash
+   cef_execute_process
+   cef_initialize
+   cef_get_exit_code
+   cef_run_message_loop
+   cef_quit_message_loop
+   cef_shutdown
+   cef_browser_host_create_browser
+   cef_post_task
+   cef_string_utf8_to_utf16
+   cef_string_utf16_to_utf8
+   cef_string_utf8_clear
+   cef_string_utf16_clear
+   cef_string_userfree_utf16_free
+   cef_post_delayed_task
+   cef_request_context_create_context

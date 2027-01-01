@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "package": "dev.titanium.net.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "plugin": "dev.titanium.net.TitaniumNetMixinPlugin",
+  "mixins": [
+    "CipherBaseMixin",
+    "CompressionDecoderMixin",
+    "ConnectionMixin",
+    "CryptMixin",
+    "Varint21FrameDecoderMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "titanium",
+  "version": "2.4.0+26.4.1",
+  "name": "Titanium",
+  "description": "Titanium, the only mod that you need for performance.\n\nChanges Minecraft's whole rendering pipeline and is built on Vulkan, optimized for Windows, Linux and macOS.\n\nCurrent version: Titanium 2.4.0\n\nMIT",
+  "authors": ["Titanium"],
+  "license": "MIT",
+  "icon": "assets/titanium/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "main": ["dev.titanium.core.TitaniumCore"],
+    "client": ["dev.titanium.TitaniumClient"]
+  },
+  "mixins": [
+    "titanium.mixins.json",
+    "titanium-net.mixins.json",
+    {"config": "titanium-vulkan.mixins.json", "environment": "client"}
+  ],
+  "accessWidener": "titanium.accesswidener",
+  "depends": {"fabricloader": ">=0.20.0", "minecraft": "~26.4.1", "java": ">=25", "fabric-api": "*"},
+  "breaks": {"titanium-core": "*", "titanium-vulkan": "*", "titanium-net": "*"}
+}

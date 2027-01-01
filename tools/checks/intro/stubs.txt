@@ -1,0 +1,453 @@
+@@ net/minecraft/client/gui/GuiGraphicsExtractor.java
+package net.minecraft.client.gui;
+
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import org.joml.Matrix3x2fStack;
+
+public class GuiGraphicsExtractor {
+   public static class State {
+      public java.util.function.Consumer<GuiElementRenderState> sink;
+
+      public void addGuiElement(GuiElementRenderState element) {
+         this.sink.accept(element);
+      }
+   }
+
+   public interface Writer {
+      void text(String text, int x, int y, int color, boolean shadow, org.joml.Matrix3x2f pose);
+
+      void fill(int left, int top, int right, int bottom, int color);
+
+      void logo(float alpha);
+
+      void screen();
+   }
+
+   public final State guiRenderState = new State();
+   private final Matrix3x2fStack pose = new Matrix3x2fStack(16);
+   public Writer writer;
+   public int width;
+   public int height;
+
+   public int guiWidth() {
+      return this.width;
+   }
+
+   public int guiHeight() {
+      return this.height;
+   }
+
+   public Matrix3x2fStack pose() {
+      return this.pose;
+   }
+
+   public void fill(int left, int top, int right, int bottom, int color) {
+      this.writer.fill(left, top, right, bottom, color);
+   }
+
+   public void text(Font font, String text, int x, int y, int color, boolean shadow) {
+      this.writer.text(text, x, y, color, shadow, new org.joml.Matrix3x2f(this.pose));
+   }
+
+   public void text(Font font, net.minecraft.network.chat.Component text, int x, int y, int color, boolean shadow) {
+      this.text(font, text.getString(), x, y, color, shadow);
+   }
+
+   public void fillGradient(int left, int top, int right, int bottom, int from, int to) {
+      for (int y = top; y < bottom; y++) {
+         float part = (y - top + 0.5F) / (bottom - top);
+         int alpha = Math.round((from >>> 24) * (1.0F - part) + (to >>> 24) * part);
+         this.writer.fill(left, y, right, y + 1, alpha << 24 | (alpha == 0 ? 0 : from & 0xFFFFFF));
+      }
+   }
+
+   public void nextStratum() {
+   }
+
+   public void extractWithoutMouse(Runnable task) {
+      task.run();
+   }
+
+   public void blit(Object pipeline, Object texture, int x, int y, float u, float v, int width, int height, int a, int b, int c, int d, int color) {
+      if (v > 1.0F) {
+         this.writer.logo((color >>> 24) / 255.0F);
+      }
+   }
+}
+@@ net/minecraft/client/gui/Font.java
+package net.minecraft.client.gui;
+
+public class Font {
+   public static int[] widths = new int[256];
+
+   public int width(String text) {
+      int all = 0;
+      for (int i = 0; i < text.length(); i++) {
+         all += widths[text.charAt(i) & 255];
+      }
+      return all;
+   }
+
+   public int width(net.minecraft.network.chat.Component text) {
+      return this.width(text.getString());
+   }
+}
+@@ net/minecraft/client/gui/GuiPipeline.java
+package net.minecraft.client.gui;
+
+public class GuiPipeline {
+   public static final GuiPipeline TEXTURED = new GuiPipeline();
+   public static final GuiPipeline MOJANG_LOGO = new GuiPipeline();
+}
+@@ net/minecraft/client/gui/Gui.java
+package net.minecraft.client.gui;
+
+public class Gui {
+   public net.minecraft.client.gui.screens.Overlay overlay;
+   public net.minecraft.client.gui.screens.Screen screen;
+
+   public net.minecraft.client.gui.screens.Overlay overlay() {
+      return this.overlay;
+   }
+
+   public net.minecraft.client.gui.screens.Screen screen() {
+      return this.screen;
+   }
+
+   public void setOverlay(net.minecraft.client.gui.screens.Overlay overlay) {
+      this.overlay = overlay;
+   }
+}
+@@ net/minecraft/client/gui/screens/Overlay.java
+package net.minecraft.client.gui.screens;
+
+public abstract class Overlay {
+   public abstract void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics);
+
+   public void tick() {
+   }
+}
+@@ net/minecraft/client/gui/screens/Screen.java
+package net.minecraft.client.gui.screens;
+
+public class Screen {
+   public int width = 640;
+   public int height = 400;
+
+   public void extractRenderStateWithTooltipAndSubtitles(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
+      graphics.writer.screen();
+   }
+}
+@@ net/minecraft/client/gui/screens/TitleScreen.java
+package net.minecraft.client.gui.screens;
+
+public class TitleScreen extends Screen {
+   public boolean fading;
+}
+@@ net/minecraft/client/gui/screens/LoadingOverlay.java
+package net.minecraft.client.gui.screens;
+
+public class LoadingOverlay {
+   public static final net.minecraft.resources.Identifier MOJANG_STUDIOS_LOGO_LOCATION = net.minecraft.resources.Identifier.withDefaultNamespace("textures/gui/title/mojangstudios.png");
+}
+@@ net/minecraft/client/gui/components/LogoRenderer.java
+package net.minecraft.client.gui.components;
+
+public class LogoRenderer {
+   public static final net.minecraft.resources.Identifier MINECRAFT_LOGO = net.minecraft.resources.Identifier.withDefaultNamespace("textures/gui/title/minecraft.png");
+}
+@@ net/minecraft/client/gui/navigation/ScreenRectangle.java
+package net.minecraft.client.gui.navigation;
+
+public record ScreenRectangle(int left, int top, int width, int height) {
+}
+@@ net/minecraft/client/gui/render/TextureSetup.java
+package net.minecraft.client.gui.render;
+
+public record TextureSetup(Object view, Object sampler) {
+   public static TextureSetup singleTexture(Object view, Object sampler) {
+      return new TextureSetup(view, sampler);
+   }
+}
+@@ net/minecraft/client/renderer/state/gui/GuiElementRenderState.java
+package net.minecraft.client.renderer.state.gui;
+
+public interface GuiElementRenderState {
+   void buildVertices(com.mojang.blaze3d.vertex.VertexConsumer consumer);
+
+   net.minecraft.client.gui.GuiPipeline pipeline();
+
+   net.minecraft.client.gui.render.TextureSetup textureSetup();
+
+   net.minecraft.client.gui.navigation.ScreenRectangle scissorArea();
+
+   net.minecraft.client.gui.navigation.ScreenRectangle bounds();
+}
+@@ net/minecraft/client/renderer/texture/TextureResources.java
+package net.minecraft.client.renderer.texture;
+
+public class TextureResources {
+   public com.mojang.blaze3d.platform.NativeImage image;
+
+   public static TextureResources from2dImage(java.util.function.Supplier<String> name, com.mojang.blaze3d.platform.NativeImage image, Object sampler) {
+      TextureResources made = new TextureResources();
+      made.image = image;
+      return made;
+   }
+
+   public Object textureView() {
+      return this.image;
+   }
+
+   public Object sampler() {
+      return null;
+   }
+
+   public void close() {
+   }
+}
+@@ net/minecraft/client/Minecraft.java
+package net.minecraft.client;
+
+public class Minecraft {
+   private static final Minecraft ONE = new Minecraft();
+   public final net.minecraft.client.gui.Gui gui = new net.minecraft.client.gui.Gui();
+   public final net.minecraft.client.gui.Font font = new net.minecraft.client.gui.Font();
+   private final net.minecraft.client.sounds.SoundManager sounds = new net.minecraft.client.sounds.SoundManager();
+   private final net.minecraft.server.packs.resources.ResourceManager resources = new net.minecraft.server.packs.resources.ResourceManager();
+
+   public static Minecraft getInstance() {
+      return ONE;
+   }
+
+   public net.minecraft.client.sounds.SoundManager getSoundManager() {
+      return this.sounds;
+   }
+
+   public net.minecraft.server.packs.resources.ResourceManager getResourceManager() {
+      return this.resources;
+   }
+}
+@@ net/minecraft/client/sounds/SoundManager.java
+package net.minecraft.client.sounds;
+
+public class SoundManager {
+   public static boolean loud;
+
+   public void play(net.minecraft.client.resources.sounds.SimpleSoundInstance sound) {
+      if (loud) {
+         System.out.println("      " + sound.text());
+      }
+   }
+}
+@@ net/minecraft/client/resources/sounds/SimpleSoundInstance.java
+package net.minecraft.client.resources.sounds;
+
+public record SimpleSoundInstance(String text) {
+   public static SimpleSoundInstance forUI(net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> sound, float pitch, float volume) {
+      return new SimpleSoundInstance(sound.value().name() + " pitch " + pitch + " volume " + volume);
+   }
+}
+@@ net/minecraft/core/Holder.java
+package net.minecraft.core;
+
+public record Holder<T>(T value) {
+   public static <T> Holder<T> direct(T value) {
+      return new Holder<>(value);
+   }
+}
+@@ net/minecraft/sounds/SoundEvent.java
+package net.minecraft.sounds;
+
+public record SoundEvent(String name) {
+   public static SoundEvent createVariableRangeEvent(net.minecraft.resources.Identifier name) {
+      return new SoundEvent(name.path());
+   }
+}
+@@ net/minecraft/resources/Identifier.java
+package net.minecraft.resources;
+
+public record Identifier(String space, String path) {
+   public static Identifier withDefaultNamespace(String path) {
+      return new Identifier("minecraft", path);
+   }
+
+   public static Identifier fromNamespaceAndPath(String space, String path) {
+      return new Identifier(space, path);
+   }
+}
+@@ net/minecraft/server/packs/resources/ResourceManager.java
+package net.minecraft.server.packs.resources;
+
+public class ResourceManager {
+   public static java.util.zip.ZipFile game;
+   public static java.nio.file.Path own;
+
+   public record Resource(net.minecraft.resources.Identifier name) {
+      public java.io.InputStream open() throws java.io.IOException {
+         String file = "assets/" + this.name.space() + "/" + this.name.path();
+         if (this.name.space().equals("titanium")) {
+            return java.nio.file.Files.newInputStream(own.resolve(file));
+         }
+         return game.getInputStream(java.util.Objects.requireNonNull(game.getEntry(file), file));
+      }
+   }
+
+   public Resource getResourceOrThrow(net.minecraft.resources.Identifier name) {
+      return new Resource(name);
+   }
+}
+@@ net/minecraft/network/chat/Component.java
+package net.minecraft.network.chat;
+
+public interface Component {
+   String getString();
+
+   static Component translatable(String key) {
+      return () -> key.equals("titanium.intro.skip") ? "Press any key to skip" : key;
+   }
+}
+@@ net/minecraft/util/ARGB.java
+package net.minecraft.util;
+
+public class ARGB {
+   public static int white(float alpha) {
+      return Math.round(alpha * 255.0F) << 24 | 0xFFFFFF;
+   }
+}
+@@ com/mojang/blaze3d/vertex/VertexConsumer.java
+package com.mojang.blaze3d.vertex;
+
+public interface VertexConsumer {
+   VertexConsumer addVertexWith2DPose(org.joml.Matrix3x2f pose, float x, float y);
+
+   VertexConsumer setUv(float u, float v);
+
+   VertexConsumer setColor(int color);
+}
+@@ com/mojang/blaze3d/platform/NativeImage.java
+package com.mojang.blaze3d.platform;
+
+public class NativeImage implements AutoCloseable {
+   public final int wide;
+   public final int high;
+   public final int[] pixels;
+
+   public NativeImage(int wide, int high, boolean clear) {
+      this.wide = wide;
+      this.high = high;
+      this.pixels = new int[wide * high];
+   }
+
+   public static NativeImage read(java.io.InputStream stream) throws java.io.IOException {
+      java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(stream);
+      NativeImage made = new NativeImage(image.getWidth(), image.getHeight(), false);
+      boolean gray = image.getRaster().getNumBands() <= 2 && !(image.getColorModel() instanceof java.awt.image.IndexColorModel);
+      for (int y = 0; y < made.high; y++) {
+         for (int x = 0; x < made.wide; x++) {
+            int color = image.getRGB(x, y);
+            if (gray) {
+               int level = image.getRaster().getSample(x, y, 0);
+               color = color & 0xFF000000 | level * 0x010101;
+            }
+            made.pixels[y * made.wide + x] = color;
+         }
+      }
+      return made;
+   }
+
+   public int getWidth() {
+      return this.wide;
+   }
+
+   public int getHeight() {
+      return this.high;
+   }
+
+   public int getPixel(int x, int y) {
+      return this.pixels[y * this.wide + x];
+   }
+
+   public void setPixel(int x, int y, int color) {
+      this.pixels[y * this.wide + x] = color;
+   }
+
+   @Override
+   public void close() {
+   }
+}
+@@ com/mojang/blaze3d/systems/RenderSystem.java
+package com.mojang.blaze3d.systems;
+
+public class RenderSystem {
+   public static class Cache {
+      public Object getClampToEdge(Object filter) {
+         return filter;
+      }
+   }
+
+   public static Cache getSamplerCache() {
+      return new Cache();
+   }
+}
+@@ com/mojang/renderpearl/api/textures/FilterMode.java
+package com.mojang.renderpearl.api.textures;
+
+public enum FilterMode {
+   NEAREST,
+   LINEAR
+}
+@@ dev/titanium/core/TitaniumCore.java
+package dev.titanium.core;
+
+public class TitaniumCore {
+   public static class Log {
+      public void warn(String text, Object a, Object b) {
+         System.out.println("WARN " + text + " " + a + " " + b);
+      }
+
+      public void error(String text, Object a) {
+         System.out.println("ERROR " + text + " " + a);
+      }
+   }
+
+   public static final Log LOGGER = new Log();
+}
+@@ dev/titanium/qol/QualityOfLife.java
+package dev.titanium.qol;
+
+public class QualityOfLife {
+   public static class Toggle {
+      public boolean on() {
+         return true;
+      }
+   }
+
+   public static final Toggle INTRO = new Toggle();
+   public static final Toggle INTRO_SOUND = new Toggle();
+}
+@@ dev/titanium/ui/Theme.java
+package dev.titanium.ui;
+
+public class Theme {
+   private static final int[] ANODISED = ANODISED_HERE;
+
+   public static int accent(float position) {
+      float scaled = Math.clamp(position, 0.0F, 1.0F) * (ANODISED.length - 1);
+      int index = Math.min((int) scaled, ANODISED.length - 2);
+      float part = scaled - index;
+      int a = ANODISED[index], b = ANODISED[index + 1], color = 0xFF;
+      for (int shift = 16; shift >= 0; shift -= 8) {
+         color = color << 8 | Math.round((a >> shift & 255) * (1.0F - part) + (b >> shift & 255) * part);
+      }
+      return color;
+   }
+}
+@@ dev/titanium/menus/Menus.java
+package dev.titanium.menus;
+
+public class Menus {
+   public static float[] logo(net.minecraft.client.gui.screens.Screen screen) {
+      return new float[] {screen.width / 2 - 128, 30, 256, 44};
+   }
+}

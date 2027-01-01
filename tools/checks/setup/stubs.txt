@@ -1,0 +1,491 @@
+@@ net/minecraft/client/gui/GuiGraphicsExtractor.java
+package net.minecraft.client.gui;
+
+public class GuiGraphicsExtractor {
+   public java.awt.image.BufferedImage image;
+   public int mouseX = -1;
+   public int mouseY = -1;
+
+   public int mouseX() {
+      return this.mouseX;
+   }
+
+   public int mouseY() {
+      return this.mouseY;
+   }
+
+   public void fill(int left, int top, int right, int bottom, int color) {
+      float alpha = (color >>> 24) / 255.0F;
+      for (int y = Math.max(0, top); y < Math.min(this.image.getHeight(), bottom); y++) {
+         for (int x = Math.max(0, left); x < Math.min(this.image.getWidth(), right); x++) {
+            int old = this.image.getRGB(x, y), mixed = 0xFF;
+            for (int shift = 16; shift >= 0; shift -= 8) {
+               mixed = mixed << 8 | Math.round((old >> shift & 255) * (1.0F - alpha) + (color >> shift & 255) * alpha);
+            }
+            this.image.setRGB(x, y, mixed);
+         }
+      }
+   }
+
+   public void text(Font font, String text, int x, int y, int color, boolean shadow) {
+      for (char letter : text.toCharArray()) {
+         int cell = Font.letters.getWidth() / 16;
+         for (int v = 0; v < cell; v++) {
+            for (int u = 0; u < cell; u++) {
+               if (Font.letters.getRGB(letter % 16 * cell + u, letter / 16 * cell + v) >>> 24 > 127) {
+                  this.fill(x + u, y + v, x + u + 1, y + v + 1, color);
+               }
+            }
+         }
+         x += Font.widths[letter & 255];
+      }
+   }
+
+   public void text(Font font, net.minecraft.network.chat.Component text, int x, int y, int color, boolean shadow) {
+      this.text(font, text.getString(), x, y, color, shadow);
+   }
+
+   public void text(Font font, net.minecraft.util.FormattedCharSequence text, int x, int y, int color, boolean shadow) {
+      this.text(font, text.text(), x, y, color, shadow);
+   }
+
+   public void blit(Object pipeline, Object texture, int x, int y, float u, float v, int width, int height, int a, int b) {
+   }
+}
+@@ net/minecraft/client/gui/Font.java
+package net.minecraft.client.gui;
+
+public class Font {
+   public static java.awt.image.BufferedImage letters;
+   public static int[] widths = new int[256];
+
+   public int width(String text) {
+      return text.chars().map(letter -> widths[letter & 255]).sum();
+   }
+
+   public int width(net.minecraft.network.chat.Component text) {
+      return this.width(text.getString());
+   }
+
+   public String plainSubstrByWidth(String text, int width) {
+      while (this.width(text) > width) {
+         text = text.substring(0, text.length() - 1);
+      }
+      return text;
+   }
+
+   public java.util.List<net.minecraft.util.FormattedCharSequence> split(net.minecraft.network.chat.Component text, int width) {
+      java.util.List<net.minecraft.util.FormattedCharSequence> lines = new java.util.ArrayList<>();
+      String line = "";
+      for (String word : text.getString().split(" ")) {
+         String longer = line.isEmpty() ? word : line + " " + word;
+         if (this.width(longer) > width) {
+            lines.add(new net.minecraft.util.FormattedCharSequence(line));
+            longer = word;
+         }
+         line = longer;
+      }
+      lines.add(new net.minecraft.util.FormattedCharSequence(line));
+      return lines;
+   }
+}
+@@ net/minecraft/util/FormattedCharSequence.java
+package net.minecraft.util;
+
+public record FormattedCharSequence(String text) {
+}
+@@ net/minecraft/client/gui/GuiPipeline.java
+package net.minecraft.client.gui;
+
+public class GuiPipeline {
+   public static final GuiPipeline TEXTURED = new GuiPipeline();
+}
+@@ net/minecraft/client/gui/Gui.java
+package net.minecraft.client.gui;
+
+public class Gui {
+   public net.minecraft.client.gui.screens.Screen screen;
+
+   public Object overlay() {
+      return null;
+   }
+
+   public net.minecraft.client.gui.screens.Screen screen() {
+      return this.screen;
+   }
+
+   public void setScreen(net.minecraft.client.gui.screens.Screen screen) {
+      this.screen = screen;
+      if (screen != null) {
+         screen.open();
+      }
+   }
+}
+@@ net/minecraft/client/gui/screens/Screen.java
+package net.minecraft.client.gui.screens;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+
+public class Screen {
+   public static int wide;
+   public static int high;
+   public final List<AbstractWidget> widgets = new ArrayList<>();
+   protected final Component title;
+   protected final net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+   protected final net.minecraft.client.gui.Font font = this.minecraft.font;
+   public int width;
+   public int height;
+
+   protected Screen(Component title) {
+      this.title = title;
+   }
+
+   public void open() {
+      this.width = wide;
+      this.height = high;
+      this.rebuildWidgets();
+   }
+
+   protected void init() {
+   }
+
+   protected void rebuildWidgets() {
+      this.widgets.clear();
+      this.init();
+   }
+
+   protected <T extends AbstractWidget> T addRenderableWidget(T widget) {
+      this.widgets.add(widget);
+      return widget;
+   }
+
+   public void extractBackground(GuiGraphicsExtractor graphics) {
+   }
+
+   public void extractRenderState(GuiGraphicsExtractor graphics) {
+      this.widgets.forEach(widget -> widget.extractRenderState(graphics));
+   }
+
+   public boolean shouldCloseOnEsc() {
+      return true;
+   }
+
+   public void onClose() {
+   }
+}
+@@ net/minecraft/client/gui/screens/TitleScreen.java
+package net.minecraft.client.gui.screens;
+
+public class TitleScreen extends Screen {
+   public TitleScreen() {
+      super(net.minecraft.network.chat.Component.literal("Title"));
+   }
+}
+@@ net/minecraft/client/gui/components/AbstractWidget.java
+package net.minecraft.client.gui.components;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+
+public abstract class AbstractWidget {
+   private int x;
+   private int y;
+   private int width;
+   private int height;
+   private final Component message;
+   private boolean hovered;
+   public boolean active = true;
+
+   public AbstractWidget(int x, int y, int width, int height, Component message) {
+      this.setRectangle(width, height, x, y);
+      this.message = message;
+   }
+
+   public final void setRectangle(int width, int height, int x, int y) {
+      this.width = width;
+      this.height = height;
+      this.x = x;
+      this.y = y;
+   }
+
+   public int getX() {
+      return this.x;
+   }
+
+   public int getY() {
+      return this.y;
+   }
+
+   public int getWidth() {
+      return this.width;
+   }
+
+   public int getHeight() {
+      return this.height;
+   }
+
+   public int getRight() {
+      return this.x + this.width;
+   }
+
+   public int getBottom() {
+      return this.y + this.height;
+   }
+
+   public Component getMessage() {
+      return this.message;
+   }
+
+   public boolean isActive() {
+      return this.active;
+   }
+
+   public boolean isHovered() {
+      return this.hovered;
+   }
+
+   public boolean isHighlighted() {
+      return this.hovered;
+   }
+
+   public boolean isFocused() {
+      return false;
+   }
+
+   public void extractRenderState(GuiGraphicsExtractor graphics) {
+      this.hovered = graphics.mouseX >= this.x && graphics.mouseX < this.getRight() && graphics.mouseY >= this.y && graphics.mouseY < this.getBottom();
+      this.extractWidgetRenderState(graphics);
+   }
+
+   protected abstract void extractWidgetRenderState(GuiGraphicsExtractor graphics);
+
+   protected void handleCursor(GuiGraphicsExtractor graphics) {
+   }
+
+   public void playDownSound(Object sounds) {
+   }
+
+   protected void defaultButtonNarrationText(NarrationElementOutput output) {
+   }
+
+   protected abstract void updateWidgetNarration(NarrationElementOutput output);
+
+   public void onClick(MouseButtonEvent event, boolean doubleClick) {
+   }
+
+   public boolean keyPressed(KeyEvent event) {
+      return false;
+   }
+}
+@@ net/minecraft/client/gui/narration/NarrationElementOutput.java
+package net.minecraft.client.gui.narration;
+
+public class NarrationElementOutput {
+   public void add(NarratedElementType type, net.minecraft.network.chat.Component text) {
+   }
+}
+@@ net/minecraft/client/gui/narration/NarratedElementType.java
+package net.minecraft.client.gui.narration;
+
+public enum NarratedElementType {
+   TITLE,
+   HINT
+}
+@@ net/minecraft/client/input/MouseButtonEvent.java
+package net.minecraft.client.input;
+
+public record MouseButtonEvent(double x, double y) {
+}
+@@ net/minecraft/client/input/KeyEvent.java
+package net.minecraft.client.input;
+
+public class KeyEvent {
+   public boolean isSelection() {
+      return true;
+   }
+
+   public boolean isLeft() {
+      return false;
+   }
+
+   public boolean isRight() {
+      return false;
+   }
+}
+@@ net/minecraft/client/Options.java
+package net.minecraft.client;
+
+public class Options {
+   public record Sensitivity(double get) {
+   }
+
+   public Sensitivity mouseWheelSensitivity() {
+      return new Sensitivity(1.0);
+   }
+}
+@@ net/minecraft/client/Minecraft.java
+package net.minecraft.client;
+
+public class Minecraft {
+   private static final Minecraft ONE = new Minecraft();
+   public final net.minecraft.client.gui.Gui gui = new net.minecraft.client.gui.Gui();
+   public final net.minecraft.client.gui.Font font = new net.minecraft.client.gui.Font();
+   public final Options options = new Options();
+   public Object level;
+
+   public static Minecraft getInstance() {
+      return ONE;
+   }
+
+   public Object getSoundManager() {
+      return null;
+   }
+}
+@@ net/minecraft/resources/Identifier.java
+package net.minecraft.resources;
+
+public record Identifier(String space, String path) {
+}
+@@ net/minecraft/network/chat/Component.java
+package net.minecraft.network.chat;
+
+public interface Component {
+   java.util.Map<String, String> TEXTS = new java.util.HashMap<>();
+   java.util.Set<String> MISSING = new java.util.TreeSet<>();
+
+   String getString();
+
+   static MutableComponent literal(String text) {
+      return new MutableComponent(text);
+   }
+
+   static MutableComponent empty() {
+      return new MutableComponent("");
+   }
+
+   static MutableComponent translatable(String key, Object... values) {
+      String text = TEXTS.get(key);
+      if (text == null) {
+         MISSING.add(key);
+         return new MutableComponent(key);
+      }
+      Object[] plain = java.util.Arrays.stream(values).map(value -> value instanceof Component part ? part.getString() : value).toArray();
+      return new MutableComponent(String.format(text, plain));
+   }
+}
+@@ net/minecraft/network/chat/MutableComponent.java
+package net.minecraft.network.chat;
+
+public record MutableComponent(String getString) implements Component {
+   public MutableComponent append(Component more) {
+      return new MutableComponent(this.getString + more.getString());
+   }
+
+   public MutableComponent append(String more) {
+      return new MutableComponent(this.getString + more);
+   }
+}
+@@ net/minecraft/network/chat/CommonComponents.java
+package net.minecraft.network.chat;
+
+public class CommonComponents {
+   public static final Component GUI_BACK = Component.literal("Back");
+   public static final Component GUI_DONE = Component.literal("Done");
+   public static final Component OPTION_ON = Component.literal("ON");
+   public static final Component OPTION_OFF = Component.literal("OFF");
+}
+@@ net/minecraft/util/ARGB.java
+package net.minecraft.util;
+
+public class ARGB {
+   public static int srgbLerp(float part, int a, int b) {
+      int color = 0xFF;
+      for (int shift = 16; shift >= 0; shift -= 8) {
+         color = color << 8 | Math.round((a >> shift & 255) * (1.0F - part) + (b >> shift & 255) * part);
+      }
+      return color;
+   }
+}
+@@ net/minecraft/util/Util.java
+package net.minecraft.util;
+
+public class Util {
+   public static long getMillis() {
+      return System.nanoTime() / 1000000L;
+   }
+}
+@@ dev/titanium/computer/Computer.java
+package dev.titanium.computer;
+
+import net.minecraft.network.chat.Component;
+
+public enum Computer {
+   WINDOWS,
+   LINUX,
+   MACOS;
+
+   public static Computer chosen;
+
+   public static Computer chosen() {
+      return chosen;
+   }
+
+   public Component title() {
+      return Component.translatable("titanium.computer." + this.name().toLowerCase());
+   }
+
+   public void choose() {
+      chosen = this;
+   }
+}
+@@ dev/titanium/apps/web/Web.java
+package dev.titanium.apps.web;
+
+import dev.titanium.computer.Computer;
+import net.minecraft.network.chat.Component;
+
+public class Web {
+   public static boolean packed = true;
+
+   public static Component text(String key) {
+      return Component.translatable(packed ? key : key + ".without");
+   }
+
+   public static boolean isPossible(Computer computer) {
+      return packed && computer == Computer.WINDOWS;
+   }
+
+   public static Component impossible(Computer computer) {
+      return Component.translatable("titanium.discord.other_file", computer.title());
+   }
+}
+@@ dev/titanium/qol/QualityOfLife.java
+package dev.titanium.qol;
+
+public class QualityOfLife {
+   public static class Toggle {
+      private boolean value = true;
+
+      public boolean on() {
+         return this.value;
+      }
+
+      public void set(boolean value) {
+         this.value = value;
+      }
+   }
+
+   public static final Toggle EXTRAS = new Toggle();
+   public static int saved;
+
+   public static void save() {
+      saved++;
+   }
+}
