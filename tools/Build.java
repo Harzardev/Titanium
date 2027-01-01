@@ -32,6 +32,7 @@ public class Build {
       Files.createDirectories(OUT);
       if (words.contains("source")) {
          tell(source());
+         tell(engine());
          return;
       }
       for (String version : versions) {
@@ -336,14 +337,23 @@ public class Build {
          for (String system : SYSTEMS) {
             for (String version : VERSIONS) {
                String folder = system + "-" + version + "/";
-               if (system.equals("macos")) {
-                  pack(out, folder, version, "tools", "LICENSE");
-                  continue;
+               pack(out, folder, version, "tools", "LICENSE");
+               if (!system.equals("macos")) {
+                  pack(out, folder, "chromium-program");
                }
-               pack(out, folder, version, "chromium-program", "tools", "LICENSE");
-               for (String part : List.of("list", "code", "data")) {
-                  store(out, folder + "chromium/" + system + "/" + part, Files.readAllBytes(chromium(system).resolve(part)));
-               }
+            }
+         }
+      }
+      return target;
+   }
+
+   private static Path engine() throws IOException {
+      Path target = OUT.resolve("titanium-" + number(VERSIONS.iterator().next()) + "-chromium.zip");
+      try (ZipOutputStream out = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(target)))) {
+         store(out, "chromium/LICENSE.txt", Files.readAllBytes(ROOT.resolve("chromium-program/LICENSE-for-the-jar.txt")));
+         for (String system : List.of("windows", "linux")) {
+            for (String part : List.of("list", "code", "data")) {
+               store(out, "chromium/" + system + "/" + part, Files.readAllBytes(chromium(system).resolve(part)));
             }
          }
       }
