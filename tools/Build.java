@@ -18,31 +18,47 @@ public class Build {
    private static final Path WORK = ROOT.resolve("work");
    private static final Path OUT = ROOT.resolve("out");
    private static final Map<String, String> INSTANCES = Map.of("26.4.1", "26.4.1 Fabric", "26.3", "26.3 Test");
-   private static final Set<String> VERSIONS = new TreeSet<>(INSTANCES.keySet());
+   private static final Set<String> VERSIONS = INSTANCES.keySet().stream().filter(version -> Files.isDirectory(ROOT.resolve(version).resolve("src"))).collect(Collectors.toCollection(TreeSet::new));
    private static final List<String> SYSTEMS = List.of("windows", "linux", "macos");
 
    public static void main(String[] args) throws Exception {
       Set<String> words = new LinkedHashSet<>(List.of(args));
-      if (!Files.isDirectory(ROOT.resolve("26.4.1/src"))) {
+      if (VERSIONS.isEmpty()) {
          throw new IllegalStateException("Start this from the Titanium folder: java tools/Build.java");
       }
       List<String> versions = VERSIONS.stream().filter(version -> words.contains(version) || VERSIONS.stream().noneMatch(words::contains)).toList();
       List<String> systems = SYSTEMS.stream().filter(system -> words.contains(system) || system.equals("windows") && SYSTEMS.stream().noneMatch(words::contains)).toList();
       Files.createDirectories(WORK);
       Files.createDirectories(OUT);
+      if (words.contains("source")) {
+         tell(source());
+         return;
+      }
+      Map<String, Path> compiled = new TreeMap<>();
       for (String version : versions) {
          Path plain = compile(version);
+         compiled.put(version, plain);
          if (words.contains("check")) {
             continue;
          }
          for (String system : systems) {
+            if (system.equals("macos")) {
+               continue;
+            }
             Path jar = join(plain, version, system);
-            System.out.printf("%s  %.1f MB%n", ROOT.relativize(jar), Files.size(jar) / 1e6);
+            tell(jar);
             if (words.contains("install") && system.equals("windows")) {
                install(jar, version);
             }
          }
       }
+      if (systems.contains("macos") && !words.contains("check")) {
+         tell(together(compiled));
+      }
+   }
+
+   private static void tell(Path file) throws IOException {
+      System.out.printf("%s  %.1f MB%n", ROOT.relativize(file), Files.size(file) / 1e6);
    }
 
    private static Path modrinth() throws IOException {
@@ -295,28 +311,105 @@ public class Build {
    }
 
    private static Path join(Path plain, String version, String system) throws Exception {
-      Path target = OUT.resolve("titanium-" + number(version) + "-mc" + version + "-" + system + ".jar"), parts = system.equals("macos") ? null : chromium(system);
+      Path target = OUT.resolve("titanium-" + number(version) + "-mc" + version + "-" + system + ".jar"), parts = chromium(system);
       try (ZipFile in = new ZipFile(plain.toFile()); ZipOutputStream out = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(target)))) {
          for (ZipEntry entry : Collections.list(in.entries())) {
             out.putNextEntry(new ZipEntry(entry.getName()));
             in.getInputStream(entry).transferTo(out);
             out.closeEntry();
          }
-         for (String part : parts == null ? List.<String>of() : List.of("list", "code", "data")) {
-            byte[] content = Files.readAllBytes(parts.resolve(part));
-            CRC32 sum = new CRC32();
-            sum.update(content);
-            ZipEntry entry = new ZipEntry("titanium-chromium/" + system + "/" + part);
-            entry.setMethod(ZipEntry.STORED);
-            entry.setSize(content.length);
-            entry.setCompressedSize(content.length);
-            entry.setCrc(sum.getValue());
-            out.putNextEntry(entry);
-            out.write(content);
-            out.closeEntry();
+         for (String part : List.of("list", "code", "data")) {
+            store(out, "titanium-chromium/" + system + "/" + part, Files.readAllBytes(parts.resolve(part)));
          }
       }
       return target;
+   }
+
+   private static void store(ZipOutputStream out, String name, byte[] content) throws IOException {
+      CRC32 sum = new CRC32();
+      sum.update(content);
+      ZipEntry entry = new ZipEntry(name);
+      entry.setMethod(ZipEntry.STORED);
+      entry.setSize(content.length);
+      entry.setCompressedSize(content.length);
+      entry.setCrc(sum.getValue());
+      out.putNextEntry(entry);
+      out.write(content);
+      out.closeEntry();
+   }
+
+   private static Path together(Map<String, Path> compiled) throws Exception {
+      for (String version : VERSIONS) {
+         if (!compiled.containsKey(version)) {
+            compiled.put(version, compile(version));
+         }
+      }
+      String newest = compiled.keySet().stream().reduce((first, second) -> second).orElseThrow();
+      Path resources = ROOT.resolve(newest).resolve("src/main/resources"), target = OUT.resolve("titanium-" + number(newest) + "-mc" + String.join("-", compiled.keySet()) + "-macos.jar");
+      Matcher about = Pattern.compile("\"description\"\\s*:\\s*(\"(?:[^\"\\\\]|\\\\.)*\")").matcher(Files.readString(resources.resolve("fabric.mod.json")));
+      if (!about.find()) {
+         throw new IllegalStateException("fabric.mod.json has no description");
+      }
+      String games = compiled.keySet().stream().map(version -> "\"~" + version + "\"").collect(Collectors.joining(", "));
+      String jars = compiled.keySet().stream().map(version -> "{\"file\": \"META-INF/jars/titanium-" + version + ".jar\"}").collect(Collectors.joining(", "));
+      String description = """
+         {
+           "schemaVersion": 1,
+           "id": "titanium-macos",
+           "version": "%s",
+           "name": "Titanium for macOS",
+           "description": %s,
+           "authors": ["Titanium"],
+           "license": "MIT",
+           "icon": "icon.png",
+           "environment": "client",
+           "depends": {"titanium": "*", "minecraft": [%s]},
+           "jars": [%s]
+         }
+         """.formatted(number(newest), about.group(1), games, jars);
+      try (ZipOutputStream out = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(target)))) {
+         store(out, "META-INF/MANIFEST.MF", "Manifest-Version: 1.0\r\nFabric-Mapping-Namespace: official\r\n\r\n".getBytes(StandardCharsets.UTF_8));
+         store(out, "fabric.mod.json", description.getBytes(StandardCharsets.UTF_8));
+         store(out, "icon.png", Files.readAllBytes(resources.resolve("assets/titanium/icon.png")));
+         for (Map.Entry<String, Path> entry : compiled.entrySet()) {
+            store(out, "META-INF/jars/titanium-" + entry.getKey() + ".jar", Files.readAllBytes(entry.getValue()));
+         }
+      }
+      return target;
+   }
+
+   private static Path source() throws IOException {
+      Path target = OUT.resolve("titanium-" + number(VERSIONS.iterator().next()) + "-src.zip");
+      try (ZipOutputStream out = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(target)))) {
+         for (String system : List.of("windows", "linux")) {
+            for (String version : VERSIONS) {
+               String folder = system + "-" + version + "/";
+               pack(out, folder, version, "chromium-program", "tools", "LICENSE");
+               for (String part : List.of("list", "code", "data")) {
+                  store(out, folder + "chromium/" + system + "/" + part, Files.readAllBytes(chromium(system).resolve(part)));
+               }
+            }
+         }
+         List<String> places = new ArrayList<>(VERSIONS);
+         places.addAll(List.of("tools", "LICENSE"));
+         pack(out, "macos-" + String.join("-", VERSIONS) + "/", places.toArray(String[]::new));
+      }
+      return target;
+   }
+
+   private static void pack(ZipOutputStream out, String folder, String... places) throws IOException {
+      for (String place : places) {
+         try (Stream<Path> walk = Files.walk(ROOT.resolve(place))) {
+            for (Path file : walk.filter(Files::isRegularFile).sorted().toList()) {
+               String name = ROOT.relativize(file).toString().replace('\\', '/');
+               if (!name.endsWith(".log") && !name.equals("tools/modrinth.txt")) {
+                  out.putNextEntry(new ZipEntry(folder + name));
+                  Files.copy(file, out);
+                  out.closeEntry();
+               }
+            }
+         }
+      }
    }
 
    private static String hash(Path file) throws Exception {
